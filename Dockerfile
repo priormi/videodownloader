@@ -6,9 +6,10 @@ ENV PLAYWRIGHT_BROWSERS_PATH=/opt/playwright \
 WORKDIR /app
 
 COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt \
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends libatomic1 xvfb xauth \
+    && pip install --no-cache-dir -r requirements.txt \
     && python -m playwright install --with-deps chromium \
-    && apt-get install -y --no-install-recommends xvfb xauth \
     && useradd --create-home video \
     && install -d -o video -g video /app/downloads \
     && rm -rf /var/lib/apt/lists/*
