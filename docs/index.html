@@ -159,11 +159,14 @@
         }
 
         const localUrl = new URL(data.preview_url, backend);
-        const seconds = Math.floor(data.duration);
-        const duration = Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2, "0");
         const size = new Intl.NumberFormat(undefined, {maximumFractionDigits: 1}).format(data.bytes / 1e6);
         document.querySelector("#title").textContent = data.title;
-        document.querySelector("#details").textContent = duration + " · " + size + " MB · MP4";
+        const details = [size + " MB", "MP4"];
+        if (Number.isFinite(data.duration) && data.duration >= 0) {
+          const seconds = Math.floor(data.duration);
+          details.unshift(Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2, "0"));
+        }
+        document.querySelector("#details").textContent = details.join(" · ");
         document.querySelector("#save").href = new URL(data.download_url, backend);
         player.src = localUrl;
         result.hidden = false;

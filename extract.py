@@ -5,8 +5,8 @@ import re
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 from urllib.error import HTTPError, URLError
-from urllib.parse import urlsplit
-from urllib.request import HTTPRedirectHandler, build_opener
+from urllib.parse import urlencode, urlsplit
+from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 from playwright.sync_api import Error as PlaywrightError
 from playwright.sync_api import sync_playwright
@@ -15,6 +15,7 @@ DOWNLOADS = Path(__file__).resolve().parent / "downloads"
 POST_HOSTS = {"ifunny.co", "www.ifunny.co", "br.ifunny.co"}
 MEDIA_HOSTS = {"img.getfn.io", "img.ifunny.co"}
 POST_PATH = re.compile(r"/(?:video|gif)/(?:[^/]+-)?([A-Za-z0-9]{9})/?")
+EMBEDEZ_ENDPOINT = "https://embedez.com/api/v1/providers/combined"
 
 VIDEO_DETAILS = """v => ({
     source: v.currentSrc,
@@ -158,16 +159,47 @@ def inspect_playback(url, expected_id):
             browser.close()
 
 
-def extract(url):
-    url = url.strip()
-    identifier = post_id(url)
+def resolve_with_embedez(url, api_key):
+    request = Request(
+        f"{EMBEDEZ_ENDPOINT}?{urlencode({'q': url})}",
+        headers={"Authorization": f"Bearer {api_key}", "Accept": "application/json"},
+    )
     try:
-        details = inspect_playback(url, identifier)
+        with build_opener(PublicDownload()).open(request, timeout=20) as response:
+            result = json.loads(response.read(1024 * 1024))
+    except HTTPError as exc:
+        raise ExtractionError(f"EmbedEZ lookup failed (HTTP {exc.code}).") from exc
+    except (OSError, ValueError) as exc:
+        raise ExtractionError("EmbedEZ did not return a usable response.") from exc
+
+    try:
+        content = result["data"]["content"]
+        for media in content["media"]:
+            if media.get("type") == "video" and isinstance(media["source"]["url"], str):
+                return {
+                    "source": media["source"]["url"],
+                    "title": content.get("title") or "iFunny video",
+                    "duration": media.get("duration"),
+                }
+    except (AttributeError, KeyError, TypeError) as exc:
+        raise ExtractionError("EmbedEZ did not return a video URL. Check API access for this key.") from exc
+    raise ExtractionError("EmbedEZ did not return a video for this post.")
+
+
+def resolve_with_chromium(url, identifier):
+    try:
+        return inspect_playback(url, identifier)
     except PlaywrightError as exc:
         if "BrowserType.launch" in str(exc):
             raise ExtractionError("Could not start Chromium. Check the Playwright browser installation.") from exc
         raise ExtractionError("Could not play a video on this iFunny post in Chromium.") from exc
 
+
+def extract(url):
+    url = url.strip()
+    identifier = post_id(url)
+    api_key = os.environ.get("EMBEDEZ_API_KEY", "").strip()
+    details = resolve_with_embedez(url, api_key) if api_key else resolve_with_chromium(url, identifier)
     filename = f"{identifier}.mp4"
     return {**details, "file": filename, "bytes": save_mp4(details["source"], filename)}
 

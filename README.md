@@ -1,6 +1,6 @@
 # iFunny Video Downloader
 
-Paste a public iFunny video or GIF URL. Python Playwright opens the post in Chromium, monitors playback, checks for a direct MP4, and downloads it using a fresh request. The app provides an inline player and a download link. The CLI also reports the observed media URL, Open Graph metadata, and playback HTTP status.
+Paste a public iFunny video or GIF URL. By default, Playwright opens the post in Chromium and checks for a direct MP4 during playback. With `EMBEDEZ_API_KEY` configured, the app sends submitted post URLs to the [EmbedEZ API](https://embedez.com/docs) to look up the MP4. The app downloads the MP4 from the iFunny media host and provides an inline player and a download link.
 
 ## Use in iPhone Safari
 
@@ -37,6 +37,7 @@ If Chromium is already installed, set `VIDEO_CHROMIUM_EXECUTABLE` to its executa
    | `PORT` | `8765` |
    | `VIDEO_TRUSTED_HOSTS` | `YOUR-SERVICE.onrender.com` |
    | `VIDEO_PAGES_ORIGIN` | `https://priormi.github.io` |
+   | `EMBEDEZ_API_KEY` | Optional server-side API key for EmbedEZ lookups |
 
 4. Deploy on Render. Open `https://YOUR-SERVICE.onrender.com/videoconversion/` and extract the sample video to confirm Chromium can run on that host.
 5. In `docs/config.js`, set `window.VIDEO_API_BASE` to `https://YOUR-SERVICE.onrender.com/videoconversion/`, including the trailing slash. Commit and push that change.
