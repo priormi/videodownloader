@@ -13,10 +13,13 @@ app = Flask(__name__)
 PAGES = Path(__file__).resolve().parent / "docs"
 pages_origin = os.environ.get("VIDEO_PAGES_ORIGIN")
 cors_endpoints = {"extract_video", "download"}
+trusted_hosts = os.environ.get(
+    "VIDEO_TRUSTED_HOSTS", "127.0.0.1,localhost,clubbinseals.com,www.clubbinseals.com"
+).split(",")
+if render_hostname := os.environ.get("RENDER_EXTERNAL_HOSTNAME"):
+    trusted_hosts.append(render_hostname)
 app.config.update(
-    TRUSTED_HOSTS=os.environ.get(
-        "VIDEO_TRUSTED_HOSTS", "127.0.0.1,localhost,clubbinseals.com,www.clubbinseals.com"
-    ).split(","),
+    TRUSTED_HOSTS=trusted_hosts,
     MAX_CONTENT_LENGTH=8192,
 )
 extraction_lock = Lock()

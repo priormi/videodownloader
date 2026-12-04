@@ -96,8 +96,9 @@ def save_mp4(url, filename):
 
 def inspect_playback(url, expected_id):
     browser_path = os.environ.get("VIDEO_CHROMIUM_EXECUTABLE")
+    headless = os.environ.get("VIDEO_HEADLESS") == "1"
     with sync_playwright() as playwright:
-        browser = playwright.chromium.launch(headless=False, executable_path=browser_path)
+        browser = playwright.chromium.launch(headless=headless, executable_path=browser_path)
         try:
             page = browser.new_page()
             page.add_init_script("""
@@ -164,7 +165,7 @@ def extract(url):
         details = inspect_playback(url, identifier)
     except PlaywrightError as exc:
         if "BrowserType.launch" in str(exc):
-            raise ExtractionError("Could not open visible Chromium. Check Playwright and your desktop session.") from exc
+            raise ExtractionError("Could not start Chromium. Check the Playwright browser installation.") from exc
         raise ExtractionError("Could not play a video on this iFunny post in Chromium.") from exc
 
     filename = f"{identifier}.mp4"

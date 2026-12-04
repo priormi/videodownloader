@@ -54,4 +54,4 @@ docker build -t videoconversion .
 docker run --init --rm -p 127.0.0.1:8765:8765 videoconversion
 ```
 
-The container uses a virtual display for Chromium and Gunicorn for HTTP. Mount a writable volume at `/app/downloads` to retain MP4s across container replacement. For a personal installation, set access controls on the reverse proxy for both the page and its API, and apply your host’s disk limits or retention policy to the downloads volume.
+The container runs Chromium in headless mode and serves HTTP with Gunicorn on the port set by `PORT` (default `8765`). Mount a writable volume at `/app/downloads` to retain MP4s across container replacement. For a personal installation, set access controls on the reverse proxy for both the page and its API, and apply your host’s disk limits or retention policy to the downloads volume.
