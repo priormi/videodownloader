@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>iFunny Video Downloader</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      font-family: system-ui, sans-serif;
+      color: #f4f5ee;
+      background: #121513;
+      --panel: #1d221e;
+      --line: #3a443d;
+      --accent: #d5f98a;
+      --muted: #b3bdb5;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; }
+    main { width: min(100% - 2rem, 48rem); margin: clamp(2.5rem, 9vw, 7rem) auto; }
+    h1 { font-size: clamp(2.35rem, 7vw, 4rem); letter-spacing: -.065em; line-height: .98; margin: 0 0 1rem; }
+    h2 { font-size: 1.2rem; margin: 0; overflow-wrap: anywhere; }
+    p { line-height: 1.5; }
+    .intro { color: var(--muted); margin: 0 0 1.75rem; }
+    .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 1.15rem; padding: clamp(1rem, 4vw, 1.75rem); }
+    label { display: inline-block; font-size: .95rem; font-weight: 650; margin-bottom: .6rem; }
+    .field { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .65rem; }
+    input, button, .save { font: inherit; border-radius: .55rem; min-height: 3rem; padding: .65rem .85rem; }
+    input { width: 100%; min-width: 0; border: 1px solid #59655c; background: #151916; color: #f4f5ee; }
+    input::placeholder { color: #a0aaa2; }
+    button, .save { background: var(--accent); color: #19210f; font-weight: 700; border: 1px solid transparent; cursor: pointer; }
+    button:disabled { opacity: .65; cursor: wait; }
+    button:not(:disabled):hover, .save:hover { background: #e7ffb6; }
+    :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+    #status { margin: .8rem 0 0; color: var(--muted); }
+    #status:empty { margin: 0; }
+    #status.error { color: #ffb8a6; }
+    #result { margin-top: 1rem; }
+    .result-header { display: flex; align-items: start; justify-content: space-between; flex-wrap: wrap; gap: .75rem; margin-bottom: 1rem; }
+    .details { color: var(--muted); margin: .3rem 0 0; font-size: .9rem; }
+    .save { display: inline-flex; align-items: center; text-decoration: none; }
+    .actions { display: flex; flex-wrap: wrap; gap: .55rem; }
+    .secondary { color: #f4f5ee; background: transparent; border-color: #59655c; }
+    .secondary:hover { color: #19210f; }
+    .save-help { color: var(--muted); margin: .85rem 0 0; font-size: .9rem; }
+    video { display: block; width: 100%; max-height: 60vh; background: #0c0e0c; border-radius: .65rem; }
+    @media (max-width: 34rem) {
+      .field { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>iFunny Video<br>Downloader</h1>
+    <p class="intro">Save a public iFunny video as an MP4.</p>
+    <form id="form" class="panel">
+      <label for="url">iFunny post URL</label>
+      <div class="field">
+        <input id="url" name="url" type="url" autocomplete="off" required placeholder="https://ifunny.co/video/…">
+        <button type="submit">Extract video</button>
+      </div>
+      <p id="status" role="status"></p>
+    </form>
+    <section id="result" class="panel" aria-labelledby="title" hidden>
+      <div class="result-header">
+        <div>
+          <h2 id="title"></h2>
+          <p class="details" id="details"></p>
+        </div>
+        <div class="actions">
+          <button id="photos" type="button" hidden>Save to Photos</button>
+          <a id="save" class="save secondary" download>Download MP4</a>
+        </div>
+      </div>
+      <video id="player" controls playsinline preload="metadata" aria-label="Extracted video preview"></video>
+      <p class="save-help" id="save-help">On iPhone, you can also open the downloaded MP4 in Files, tap Share, then choose Save Video.</p>
+    </section>
+  </main>
+  <script src="./config.js"></script>
+  <script>
+    const form = document.querySelector("#form");
+    const button = form.querySelector("button");
+    const status = document.querySelector("#status");
+    const result = document.querySelector("#result");
+    const player = document.querySelector("#player");
+    const photos = document.querySelector("#photos");
+    let shareFile;
+    let preparingShare;
+
+    async function prepareShare(localUrl, filename, signal) {
+      if (!navigator.share || !navigator.canShare) return;
+      const example = new File([""], filename, {type: "video/mp4"});
+      if (!navigator.canShare({files: [example]})) return;
+
+      photos.hidden = false;
+      photos.disabled = true;
+      photos.textContent = "Preparing video…";
+      try {
+        const response = await fetch(localUrl, {signal, credentials: "omit"});
+        if (!response.ok) throw new Error("Could not prepare the MP4.");
+        const file = new File([await response.blob()], filename, {type: "video/mp4"});
+        if (signal.aborted) return;
+        if (navigator.canShare({files: [file]})) {
+          shareFile = file;
+          status.textContent = "On iPhone, choose Save Video in the share sheet.";
+        } else {
+          photos.hidden = true;
+        }
+      } catch {
+        if (signal.aborted) return;
+        photos.hidden = true;
+      } finally {
+        if (!signal.aborted) {
+          photos.disabled = false;
+          photos.textContent = "Save to Photos";
+        }
+      }
+    }
+
+    photos.addEventListener("click", async () => {
+      if (!shareFile) return;
+      try {
+        await navigator.share({files: [shareFile]});
+      } catch (error) {
+        if (error.name !== "AbortError") {
+          status.textContent = "Use Download MP4, then open the file in Files to save it to Photos.";
+        }
+      }
+    });
+
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      button.disabled = true;
+      result.hidden = true;
+      photos.hidden = true;
+      shareFile = undefined;
+      preparingShare?.abort();
+      preparingShare = new AbortController();
+      player.pause();
+      player.removeAttribute("src");
+      player.load();
+      status.classList.remove("error");
+      status.textContent = "Opening the post in Chromium and checking playback…";
+
+      try {
+        if (!window.VIDEO_API_BASE) {
+          throw new Error("The downloader backend hasn’t been configured.");
+        }
+        const backend = new URL(window.VIDEO_API_BASE, document.baseURI);
+        const response = await fetch(new URL("extract", backend), {
+          method: "POST",
+          credentials: "omit",
+          headers: {"Content-Type": "application/json"},
+          body: JSON.stringify({url: form.elements.url.value.trim()})
+        });
+        const data = await response.json();
+        if (!response.ok) {
+          throw new Error(data.error || "Could not extract this video.");
+        }
+
+        const localUrl = new URL(data.preview_url, backend);
+        const seconds = Math.floor(data.duration);
+        const duration = Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2, "0");
+        const size = new Intl.NumberFormat(undefined, {maximumFractionDigits: 1}).format(data.bytes / 1e6);
+        document.querySelector("#title").textContent = data.title;
+        document.querySelector("#details").textContent = duration + " · " + size + " MB · MP4";
+        document.querySelector("#save").href = new URL(data.download_url, backend);
+        player.src = localUrl;
+        result.hidden = false;
+        status.textContent = "MP4 ready.";
+        void prepareShare(localUrl, data.file, preparingShare.signal);
+      } catch (error) {
+        status.classList.add("error");
+        status.textContent = error instanceof SyntaxError || error instanceof TypeError
+          ? "Could not reach the downloader. Try again in a moment."
+          : error.message;
+      } finally {
+        button.disabled = false;
+      }
+    });
+
+    player.addEventListener("error", () => {
+      if (!result.hidden) {
+        status.classList.add("error");
+        status.textContent = "The preview could not play. The MP4 is still available to download.";
+      }
+    });
+  </script>
+</body>
+</html>
